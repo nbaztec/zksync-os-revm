@@ -1,4 +1,6 @@
 //! Contains the `[ZKsyncEvm]` type and its implementation of the execution EVM traits.
+use std::ops::{Deref, DerefMut};
+
 use crate::{ZkSpecId, precompiles::ZKsyncPrecompiles};
 use revm::{
     Database, Inspector,
@@ -32,7 +34,7 @@ impl<CTX: ContextTr<Cfg: Cfg<Spec = ZkSpecId>>, INSP>
     /// Create a new ZKsync OS EVM.
     pub fn new(ctx: CTX, inspector: INSP) -> Self {
         Self(Evm {
-            precompiles: ZKsyncPrecompiles::new_with_spec(ctx.cfg().spec()),
+            precompiles: ZKsyncPrecompiles::<CTX>::new_with_spec(ctx.cfg().spec()),
             ctx,
             inspector,
             instruction: EthInstructions::new_mainnet(),
@@ -208,5 +210,31 @@ where
         ContextError<<<Self::Context as ContextTr>::Db as Database>::Error>,
     > {
         self.0.frame_return_result(result)
+    }
+}
+
+impl<CTX, INSP, I, P, F> AsRef<Evm<CTX, INSP, I, P, F>> for ZKsyncEvm<CTX, INSP, I, P, F> {
+    fn as_ref(&self) -> &Evm<CTX, INSP, I, P, F> {
+        &self.0
+    }
+}
+
+impl<CTX, INSP, I, P, F> AsMut<Evm<CTX, INSP, I, P, F>> for ZKsyncEvm<CTX, INSP, I, P, F> {
+    fn as_mut(&mut self) -> &mut Evm<CTX, INSP, I, P, F> {
+        &mut self.0
+    }
+}
+
+impl<CTX, INSP, I, P, F> Deref for ZKsyncEvm<CTX, INSP, I, P, F> {
+    type Target = CTX;
+
+    fn deref(&self) -> &Self::Target {
+        &self.0.ctx
+    }
+}
+
+impl<CTX, INSP, I, P, F> DerefMut for ZKsyncEvm<CTX, INSP, I, P, F> {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.0.ctx
     }
 }

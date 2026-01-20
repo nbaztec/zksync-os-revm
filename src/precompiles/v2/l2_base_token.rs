@@ -4,6 +4,7 @@ use super::l1_messenger::send_to_l1_inner;
 use crate::precompiles::utils::{oog_error, revert};
 use crate::precompiles::v2::gas_cost::{HOOK_BASE_GAS_COST, log_gas_cost};
 use crate::precompiles::{calldata_view::CalldataView, utils::b160_to_b256};
+use alloy_sol_types::SolValue;
 use revm::interpreter::CallInputs;
 use revm::{
     context::{ContextTr, JournalTr},
@@ -21,6 +22,9 @@ pub const WITHDRAW_WITH_MESSAGE_SELECTOR: &[u8] = &[0x84, 0xbc, 0x3e, 0xb0];
 
 // finalizeEthWithdrawal(uint256,uint256,uint16,bytes,bytes32[]) - 6c0960f9
 pub const FINALIZE_ETH_WITHDRAWAL_SELECTOR: &[u8] = &[0x6c, 0x09, 0x60, 0xf9];
+
+// balanceOf(address) - 70a08231
+pub const BALANCE_OF_SELECTOR: &[u8] = &[0x70, 0xa0, 0x82, 0x31];
 
 // keccak256("Withdrawal(address,address,uint256)")
 const WITHDRAWAL_TOPIC: [u8; 32] = [
@@ -66,6 +70,35 @@ pub fn l2_base_token_precompile_call<CTX: ContextTr>(
     selector.copy_from_slice(&calldata[..4]);
     drop(view);
     match selector {
+        s if s == BALANCE_OF_SELECTOR => {
+            // TODO: use alloy abi to decode padded params
+            let view = CalldataView::new(ctx, &inputs.input);
+            let calldata = view.as_slice();
+            let address = match Address::try_from(&calldata[4 + 12..]) {
+                Ok(addr) => addr,
+                Err(err) => {
+                    tracing::error!("failed decoding address for balanceOf(address) call {err:?}");
+                    return InterpreterResult::new(
+                        InstructionResult::Revert,
+                        [].into(),
+                        Gas::new(inputs.gas_limit - 10),
+                    );
+                }
+            };
+            drop(view);
+            let balance = ctx
+                .journal_mut()
+                .load_account_mut(address)
+                .expect("load account")
+                .balance()
+                .to_owned();
+
+            InterpreterResult::new(
+                InstructionResult::Return,
+                balance.abi_encode().into(),
+                Gas::new(inputs.gas_limit),
+            )
+        }
         s if s == WITHDRAW_SELECTOR => withdraw(ctx, inputs, gas),
         s if s == WITHDRAW_WITH_MESSAGE_SELECTOR => withdraw_with_message(ctx, inputs, gas),
         _ => revert(gas),

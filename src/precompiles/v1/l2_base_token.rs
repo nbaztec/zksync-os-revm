@@ -3,7 +3,8 @@ use std::vec::Vec;
 use super::l1_messenger::send_to_l1_inner;
 use crate::precompiles::calldata_view::CalldataView;
 use crate::precompiles::utils::{oog_error, revert};
-use revm::interpreter::CallInputs;
+use alloy_sol_types::SolValue;
+use revm::interpreter::{CallInputs, InstructionResult};
 use revm::{
     context::{ContextTr, JournalTr},
     interpreter::{Gas, InterpreterResult},
@@ -20,6 +21,9 @@ pub const WITHDRAW_WITH_MESSAGE_SELECTOR: &[u8] = &[0x84, 0xbc, 0x3e, 0xb0];
 
 // finalizeEthWithdrawal(uint256,uint256,uint16,bytes,bytes32[]) - 6c0960f9
 pub const FINALIZE_ETH_WITHDRAWAL_SELECTOR: &[u8] = &[0x6c, 0x09, 0x60, 0xf9];
+
+// balanceOf(address) - 70a08231
+pub const BALANCE_OF_SELECTOR: &[u8] = &[0x70, 0xa0, 0x82, 0x31];
 
 /// Run the L2 base token precompile.
 pub fn l2_base_token_precompile_call<CTX: ContextTr>(
@@ -60,6 +64,33 @@ pub fn l2_base_token_precompile_call<CTX: ContextTr>(
         }
     };
     match selector {
+        s if s == BALANCE_OF_SELECTOR => {
+            // TODO: use alloy abi to decode padded params
+            let address = match Address::try_from(&calldata[4 + 12..]) {
+                Ok(addr) => addr,
+                Err(err) => {
+                    tracing::error!("failed decoding address for balanceOf(address) call {err:?}");
+                    return InterpreterResult::new(
+                        InstructionResult::Revert,
+                        [].into(),
+                        Gas::new(inputs.gas_limit - 10),
+                    );
+                }
+            };
+            drop(view);
+            let balance = ctx
+                .journal_mut()
+                .load_account_mut(address)
+                .expect("load account")
+                .balance()
+                .to_owned();
+
+            InterpreterResult::new(
+                InstructionResult::Return,
+                balance.abi_encode().into(),
+                Gas::new(inputs.gas_limit),
+            )
+        }
         s if s == WITHDRAW_SELECTOR => {
             // following solidity abi for withdraw(address)
             if calldata_len < 36 {
