@@ -6,7 +6,9 @@ use crate::{
     transaction::{ZKsyncTxError, ZkTxTr},
 };
 use revm::{
-    context::{LocalContextTr, result::InvalidTransaction},
+    context::{
+        LocalContextTr, journaled_state::account::JournaledAccountTr, result::InvalidTransaction,
+    },
     context_interface::{
         Block, Cfg, ContextTr, JournalTr, Transaction,
         context::ContextError,
@@ -145,14 +147,18 @@ where
         if !is_l1_to_l2_tx {
             // validates account nonce and code
             validate_account_nonce_and_code(
-                &caller_account.info,
+                &caller_account.account().info,
                 tx.nonce(),
                 is_eip3607_disabled,
                 is_nonce_check_disabled,
             )?;
         }
 
-        let mut new_balance = caller_account.info.balance.saturating_add(U256::from(mint));
+        let mut new_balance = caller_account
+            .account()
+            .info
+            .balance
+            .saturating_add(U256::from(mint));
 
         let max_balance_spending = tx.max_balance_spending()?;
 
@@ -274,13 +280,16 @@ where
 
         // === forced-fail short-circuit ===
         let mut exec_result = if evm.ctx().tx().force_fail() {
-            let (tx, journal) = evm.ctx().tx_journal_mut();
-            let mut caller_account = journal.load_account_with_code_mut(tx.caller())?.data;
-            if tx.kind().is_create() {
-                // Bump the nonce for creates, because usually it is handled in `handle_create`.
-                // And force faillure doesn't call the actual execution.
-                caller_account.bump_nonce();
+            {
+                let (tx, journal) = evm.ctx().tx_journal_mut();
+                let mut caller_account = journal.load_account_with_code_mut(tx.caller())?.data;
+                if tx.kind().is_create() {
+                    // Bump the nonce for creates, because usually it is handled in `handle_create`.
+                    // And force faillure doesn't call the actual execution.
+                    caller_account.bump_nonce();
+                }
             }
+
             // Synthesize a top-level REVERT frame result (no state changes).
             // 1) Make an InterpreterResult with REVERT + returndata.
             let ir = InterpreterResult::new(

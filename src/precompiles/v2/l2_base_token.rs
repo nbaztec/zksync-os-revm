@@ -5,6 +5,7 @@ use crate::precompiles::utils::{oog_error, revert};
 use crate::precompiles::v2::gas_cost::{HOOK_BASE_GAS_COST, log_gas_cost};
 use crate::precompiles::{calldata_view::CalldataView, utils::b160_to_b256};
 use alloy_sol_types::SolValue;
+use revm::context::journaled_state::account::JournaledAccountTr;
 use revm::interpreter::CallInputs;
 use revm::{
     context::{ContextTr, JournalTr},
@@ -146,16 +147,18 @@ fn withdraw<CTX: ContextTr>(ctx: &mut CTX, inputs: &CallInputs, mut gas: Gas) ->
         return InterpreterResult::new(InstructionResult::OutOfGas, [].into(), Gas::new(0));
     }
 
-    ctx.journal_mut().touch_account(L2_BASE_TOKEN_ADDRESS);
-    let mut from_account = ctx
-        .journal_mut()
-        .load_account_with_code_mut(L2_BASE_TOKEN_ADDRESS)
-        .expect("load account");
-    let balance_before = from_account.info.balance;
-    let Some(from_balance_decr) = balance_before.checked_sub(inputs.value.get()) else {
-        return revert(gas);
-    };
-    from_account.set_balance(from_balance_decr);
+    {
+        ctx.journal_mut().touch_account(L2_BASE_TOKEN_ADDRESS);
+        let mut from_account = ctx
+            .journal_mut()
+            .load_account_with_code_mut(L2_BASE_TOKEN_ADDRESS)
+            .expect("load account");
+        let balance_before = from_account.account().info.balance;
+        let Some(from_balance_decr) = balance_before.checked_sub(inputs.value.get()) else {
+            return revert(gas);
+        };
+        from_account.set_balance(from_balance_decr);
+    }
 
     if let Err(interpreter_result) = send_to_l1_inner(
         ctx,
@@ -287,16 +290,19 @@ fn withdraw_with_message<CTX: ContextTr>(
         return InterpreterResult::new(InstructionResult::OutOfGas, [].into(), Gas::new(0));
     }
 
-    ctx.journal_mut().touch_account(L2_BASE_TOKEN_ADDRESS);
-    let mut from_account = ctx
-        .journal_mut()
-        .load_account_with_code_mut(L2_BASE_TOKEN_ADDRESS)
-        .expect("load account");
-    let balance_before = from_account.info.balance;
-    let Some(from_balance_decr) = balance_before.checked_sub(inputs.value.get()) else {
-        return revert(gas);
-    };
-    from_account.set_balance(from_balance_decr);
+    {
+        ctx.journal_mut().touch_account(L2_BASE_TOKEN_ADDRESS);
+        let mut from_account = ctx
+            .journal_mut()
+            .load_account_with_code_mut(L2_BASE_TOKEN_ADDRESS)
+            .expect("load account");
+        let balance_before = from_account.account().info.balance;
+        let Some(from_balance_decr) = balance_before.checked_sub(inputs.value.get()) else {
+            return revert(gas);
+        };
+        from_account.set_balance(from_balance_decr);
+    }
+
     if let Err(interpreter_result) = send_to_l1_inner(ctx, &mut gas, message, L2_BASE_TOKEN_ADDRESS)
     {
         return interpreter_result;

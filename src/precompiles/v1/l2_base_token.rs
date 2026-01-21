@@ -4,6 +4,7 @@ use super::l1_messenger::send_to_l1_inner;
 use crate::precompiles::calldata_view::CalldataView;
 use crate::precompiles::utils::{oog_error, revert};
 use alloy_sol_types::SolValue;
+use revm::context::journaled_state::account::JournaledAccountTr;
 use revm::interpreter::{CallInputs, InstructionResult};
 use revm::{
     context::{ContextTr, JournalTr},
@@ -111,16 +112,18 @@ pub fn l2_base_token_precompile_call<CTX: ContextTr>(
 
             drop(view);
 
-            ctx.journal_mut().touch_account(L2_BASE_TOKEN_ADDRESS);
-            let mut from_account = ctx
-                .journal_mut()
-                .load_account_with_code_mut(L2_BASE_TOKEN_ADDRESS)
-                .expect("load account");
-            let balance_before = from_account.info.balance;
-            let Some(from_balance_decr) = balance_before.checked_sub(call_value) else {
-                return revert(gas);
-            };
-            from_account.set_balance(from_balance_decr);
+            {
+                ctx.journal_mut().touch_account(L2_BASE_TOKEN_ADDRESS);
+                let mut from_account = ctx
+                    .journal_mut()
+                    .load_account_with_code_mut(L2_BASE_TOKEN_ADDRESS)
+                    .expect("load account");
+                let balance_before = from_account.account().info.balance;
+                let Some(from_balance_decr) = balance_before.checked_sub(call_value) else {
+                    return revert(gas);
+                };
+                from_account.set_balance(from_balance_decr);
+            }
 
             send_to_l1_inner(
                 ctx,
@@ -201,16 +204,18 @@ pub fn l2_base_token_precompile_call<CTX: ContextTr>(
 
             drop(view);
 
-            ctx.journal_mut().touch_account(L2_BASE_TOKEN_ADDRESS);
-            let mut from_account = ctx
-                .journal_mut()
-                .load_account_with_code_mut(L2_BASE_TOKEN_ADDRESS)
-                .expect("load account");
-            let balance_before = from_account.info.balance;
-            let Some(from_balance_decr) = balance_before.checked_sub(call_value) else {
-                return revert(gas);
-            };
-            from_account.set_balance(from_balance_decr);
+            {
+                ctx.journal_mut().touch_account(L2_BASE_TOKEN_ADDRESS);
+                let mut from_account = ctx
+                    .journal_mut()
+                    .load_account_with_code_mut(L2_BASE_TOKEN_ADDRESS)
+                    .expect("load account");
+                let balance_before = from_account.account().info.balance;
+                let Some(from_balance_decr) = balance_before.checked_sub(call_value) else {
+                    return revert(gas);
+                };
+                from_account.set_balance(from_balance_decr);
+            }
 
             send_to_l1_inner(ctx, &mut gas, message, L2_BASE_TOKEN_ADDRESS)
         }
