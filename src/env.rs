@@ -13,17 +13,11 @@ use crate::ZkSpecId;
 
 /// Container type that holds both the configuration and block environment for EVM execution.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ZKsyncEnv<Spec = ZkSpecId, BlockEnv = revm::context::BlockEnv>
-where
-    SpecId: From<Spec>,
-{
+pub struct ZKsyncEnv<Spec = ZkSpecId, BlockEnv = revm::context::BlockEnv> {
     pub inner: EvmEnv<Spec, BlockEnv>,
 }
 
-impl<Spec: Default + Into<ZkSpecId> + Clone, B: Default> Default for ZKsyncEnv<Spec, B>
-where
-    SpecId: From<Spec>,
-{
+impl<Spec: Default + Into<SpecId> + Clone, B: Default> Default for ZKsyncEnv<Spec, B> {
     fn default() -> Self {
         Self {
             inner: Default::default(),
@@ -31,10 +25,7 @@ where
     }
 }
 
-impl<Spec, BlockEnv> ZKsyncEnv<Spec, BlockEnv>
-where
-    SpecId: From<Spec>,
-{
+impl<Spec, BlockEnv> ZKsyncEnv<Spec, BlockEnv> {
     /// Create a new `EvmEnv` from its components.
     ///
     /// # Arguments
@@ -46,10 +37,7 @@ where
     }
 }
 
-impl<Spec, BlockEnv: BlockEnvironment> ZKsyncEnv<Spec, BlockEnv>
-where
-    SpecId: From<Spec>,
-{
+impl<Spec, BlockEnv: BlockEnvironment> ZKsyncEnv<Spec, BlockEnv> {
     /// Sets an extension on the environment.
     pub fn map_block_env<NewBlockEnv>(
         self,
@@ -160,10 +148,7 @@ where
     }
 }
 
-impl<Spec, BlockEnv> From<(CfgEnv<Spec>, BlockEnv)> for ZKsyncEnv<Spec, BlockEnv>
-where
-    SpecId: From<Spec>,
-{
+impl<Spec, BlockEnv> From<(CfgEnv<Spec>, BlockEnv)> for ZKsyncEnv<Spec, BlockEnv> {
     fn from((cfg_env, block_env): (CfgEnv<Spec>, BlockEnv)) -> Self {
         Self {
             inner: EvmEnv { cfg_env, block_env },
