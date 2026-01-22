@@ -7,7 +7,8 @@ use revm::{
 };
 
 /// Type alias for the default context type of the ZKsyncEvm.
-pub type ZkContext<DB> = Context<BlockEnv, ZKsyncTx<TxEnv>, CfgEnv<ZkSpecId>, DB, Journal<DB>>;
+pub type ZkContext<DB, J = Journal<DB>, C = ()> =
+    Context<BlockEnv, ZKsyncTx<TxEnv>, CfgEnv<ZkSpecId>, DB, J, C>;
 
 /// Trait that allows for a default context to be created.
 pub trait DefaultZk {
