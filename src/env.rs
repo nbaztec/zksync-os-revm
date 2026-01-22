@@ -9,17 +9,9 @@ use revm::context::{BlockEnv, CfgEnv};
 use crate::ZkSpecId;
 
 /// Container type that holds both the configuration and block environment for EVM execution.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ZKsyncEnv<Spec = ZkSpecId, BlockEnv = revm::context::BlockEnv> {
     pub inner: EvmEnv<Spec, BlockEnv>,
-}
-
-impl Default for ZKsyncEnv {
-    fn default() -> Self {
-        Self {
-            inner: EvmEnv::default(),
-        }
-    }
 }
 
 impl<Spec, BlockEnv> ZKsyncEnv<Spec, BlockEnv> {
