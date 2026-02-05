@@ -1,5 +1,5 @@
 //! Contains the `[ZKsyncTxError]` type.
-use alloy_evm::InvalidTxError;
+// use alloy_evm::InvalidTxError;
 use core::fmt::Display;
 use revm::context_interface::{
     result::{EVMError, InvalidTransaction},
@@ -37,19 +37,6 @@ impl<DBError> From<ZKsyncTxError> for EVMError<DBError, ZKsyncTxError> {
     }
 }
 
-impl InvalidTxError for ZKsyncTxError {
-    fn is_nonce_too_low(&self) -> bool {
-        matches!(self, Self::Base(tx) if tx.is_nonce_too_low())
-    }
-
-    fn as_invalid_tx_err(&self) -> Option<&InvalidTransaction> {
-        #[allow(unreachable_patterns)]
-        match self {
-            Self::Base(tx) => Some(tx),
-            _ => None,
-        }
-    }
-}
 
 #[cfg(test)]
 mod test {

@@ -21,7 +21,7 @@ pub struct ZKsyncEvm<
     CTX,
     INSP,
     I = EthInstructions<EthInterpreter, CTX>,
-    P = ZKsyncPrecompiles<CTX>,
+    P = ZKsyncPrecompiles,
     F = EthFrame<EthInterpreter>,
 >(
     /// Inner EVM type.
@@ -29,12 +29,12 @@ pub struct ZKsyncEvm<
 );
 
 impl<CTX: ContextTr<Cfg: Cfg<Spec = ZkSpecId>>, INSP>
-    ZKsyncEvm<CTX, INSP, EthInstructions<EthInterpreter, CTX>, ZKsyncPrecompiles<CTX>>
+    ZKsyncEvm<CTX, INSP, EthInstructions<EthInterpreter, CTX>, ZKsyncPrecompiles>
 {
     /// Create a new ZKsync OS EVM.
     pub fn new(ctx: CTX, inspector: INSP) -> Self {
         Self(Evm {
-            precompiles: ZKsyncPrecompiles::<CTX>::new_with_spec(ctx.cfg().spec()),
+            precompiles: ZKsyncPrecompiles::new_with_spec(ctx.cfg().spec()),
             ctx,
             inspector,
             instruction: EthInstructions::new_mainnet(),
@@ -50,7 +50,7 @@ impl<CTX, INSP, I, P> ZKsyncEvm<CTX, INSP, I, P> {
     }
 
     /// Consumes self and returns a new Evm type with given Precompiles.
-    pub fn with_precompiles<OP>(self, precompiles: OP) -> ZKsyncEvm<CTX, INSP, I, OP> {
+    pub fn with_precompiles<ZP>(self, precompiles: ZP) -> ZKsyncEvm<CTX, INSP, I, ZP> {
         ZKsyncEvm(self.0.with_precompiles(precompiles))
     }
 
